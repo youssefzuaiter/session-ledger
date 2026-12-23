@@ -16,7 +16,7 @@ import pytest
 from agekeys import both_kinds, keys, other_keys  # noqa: F401
 from backups import LIST, backup_once, encrypted, give_key, name_of, small_world
 from conversations import MARKER, SID, SID2, fingerprint
-from restores import restore_once
+from restores import restore_once, spoil
 from settings import ledger_wrapper
 
 from session_ledger import agefile, archivejob, backup, doctor
@@ -193,8 +193,7 @@ def test_a_new_key_was_never_tested(isolated, good, program) -> None:
 
 def test_the_last_test_found_something(isolated, good, program) -> None:
     (isolated.paths.backup_dir / name_of(SID, "md")).unlink()
-    damaged = isolated.paths.backup_dir / name_of(SID2, "zip")
-    damaged.write_bytes(damaged.read_bytes()[:-1] + b"?")
+    spoil(isolated.paths.backup_dir / name_of(SID2, "zip"), -1)
     restore_once(isolated)
     warns(isolated, program, "the last test with your key, just now, found a problem with 2 files; to see which, "
                              f"{TEST_IT}")
