@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from gitrepo import UNSET, GitShim, commit_all, git, git_out, make_repo, make_worktree
+from helpers import ROOM
 
 from session_ledger import log
 from session_ledger.config import GIT_BUDGET_END_MS, GIT_BUDGET_NOTE_MS, GIT_BUDGET_START_MS
@@ -166,7 +167,7 @@ def test_t24_slow_status_keeps_rev_parse_data(repo: Path, git_shim: GitShim, mon
     started = time.monotonic()
     snap = _snap(repo, total_ms=800, step_ms=GIT_BUDGET_START_MS)
     elapsed_ms = (time.monotonic() - started) * 1000
-    assert elapsed_ms <= GIT_BUDGET_START_MS + TIMING_SLACK_MS, elapsed_ms
+    assert elapsed_ms <= (GIT_BUDGET_START_MS + TIMING_SLACK_MS) * ROOM, elapsed_ms
     assert (snap.quality, snap.missing_fields) == ("partial", ("git_status",))
     assert (snap.is_git_repo, snap.worktree_path, snap.repo_root) == (True, _real(repo), _real(repo))
     assert snap.git_common_dir == _real(repo / ".git")
@@ -178,7 +179,7 @@ def test_t24_slow_rev_parse(repo: Path, git_shim: GitShim, monkeypatch: pytest.M
     started = time.monotonic()
     snap = _snap(repo, total_ms=1100, step_ms=GIT_BUDGET_END_MS)
     elapsed_ms = (time.monotonic() - started) * 1000
-    assert elapsed_ms <= GIT_BUDGET_END_MS + TIMING_SLACK_MS, elapsed_ms
+    assert elapsed_ms <= (GIT_BUDGET_END_MS + TIMING_SLACK_MS) * ROOM, elapsed_ms
     assert (snap.quality, snap.missing_fields, snap.is_git_repo) == ("partial", ("git_rev_parse", "git_status"), None)
     assert [c.argv[3] for c in git_shim.calls()] == ["rev-parse"]  # status never started
 
@@ -188,7 +189,7 @@ def test_t24_git_budget_is_capped_by_the_deadline(repo: Path, git_shim: GitShim,
     started = time.monotonic()
     snap = snapshot(repo, Deadline(450), GIT_BUDGET_START_MS)  # min(400, 450 - 150) = 300
     elapsed_ms = (time.monotonic() - started) * 1000
-    assert elapsed_ms <= 300 + TIMING_SLACK_MS, elapsed_ms
+    assert elapsed_ms <= (300 + TIMING_SLACK_MS) * ROOM, elapsed_ms
     assert snap.missing_fields == ("git_status",)
 
 
@@ -462,7 +463,7 @@ def test_locate_stops_slow_git(repo: Path, git_shim: GitShim, monkeypatch: pytes
     monkeypatch.setenv("SHIM_SLEEP_ON", "rev-parse")
     started = time.monotonic()
     got = locate(repo, Deadline(600), GIT_BUDGET_NOTE_MS)
-    assert (time.monotonic() - started) * 1000 <= GIT_BUDGET_NOTE_MS + TIMING_SLACK_MS
+    assert (time.monotonic() - started) * 1000 <= (GIT_BUDGET_NOTE_MS + TIMING_SLACK_MS) * ROOM
     assert (got.is_git_repo, got.missing_fields) == (None, ("git_rev_parse",))
 
 

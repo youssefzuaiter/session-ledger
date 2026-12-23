@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 from gitrepo import GitShim, make_repo, make_worktree
-from helpers import make_v1_db, make_v2_db
+from helpers import ROOM, make_v1_db, make_v2_db
 from hookrun import (
     LOG_LINE_RE,
     HookRun,
@@ -287,10 +287,6 @@ def test_no_open_items(isolated, repo: Path, why: str) -> None:
 
 def test_the_budgets_are_the_specs() -> None:
     assert (config.HOOK_BUDGET_NOTE_MS, config.GIT_BUDGET_NOTE_MS) == (600, 300)
-
-
-# GitHub's Macs are slower and shared, so there the times below get half as much again. Everywhere else they are exact.
-ROOM = 1.5 if os.environ.get("GITHUB_ACTIONS") == "true" else 1
 
 
 def in_hook_ms(isolated) -> int:

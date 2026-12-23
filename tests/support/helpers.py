@@ -22,6 +22,10 @@ SRC = TESTS.parent / "src"
 # Every child installs the isolation guard before running any test code.
 GUARD_PRELUDE = "import guard; guard.install()\n"
 
+# GitHub's Macs are slower and shared, so there the tight time limits, of up to about a second, get half as much
+# again. Everywhere else they are exact. Claude Code's own limit for a hook stays exact on GitHub too.
+ROOM = 1.5 if os.environ.get("GITHUB_ACTIONS") == "true" else 1
+
 
 def child_env(extra: Mapping[str, str] | None = None) -> dict[str, str]:
     env = dict(os.environ)

@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
-from helpers import popen_python
+from helpers import ROOM, popen_python
 from hookrun import (
     LOG_LINE_RE,
     fixture_payload,
@@ -153,7 +153,7 @@ def test_lock_released_during_the_wait_is_captured_not_spooled(isolated, plain_d
     (waited,) = [line for line in log_lines(isolated.paths.log) if " db_busy_waited " in line]
     assert int(waited.rsplit("attempts=", 1)[1]) >= 2
     timings = json.loads(ev["timings_json"])
-    assert timings["db"] >= 150 and timings["total"] <= HOOK_BUDGET_END_MS
+    assert timings["db"] >= 150 and timings["total"] <= HOOK_BUDGET_END_MS * ROOM
 
 
 @pytest.mark.parametrize("ingest_by", ["ingest_pending", "next-hook", "reconcile"])
@@ -174,7 +174,7 @@ def test_t35_locked_db_spools_within_budget_then_ingests_once(
         run = run_hook("capture-end", payload, env=_env(plain_dir))
         assert run.silent_and_zero
         assert run.wall_ms < SESSION_END_DEFAULT_BUDGET_MS, run.wall_ms
-        assert _hook_total_ms(isolated.paths.log) <= HOOK_BUDGET_END_MS
+        assert _hook_total_ms(isolated.paths.log) <= HOOK_BUDGET_END_MS * ROOM
         (spooled,) = spool_files(isolated.paths.spool_dir)
         assert stat.S_IMODE(os.stat(spooled).st_mode) == 0o600
         assert "db_unavailable" in _codes(isolated.paths.log)

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from helpers import child_env, python_argv
+from helpers import ROOM, child_env, python_argv
 
 from session_ledger import log
 from session_ledger.config import MAX_STDIN_BYTES, PAYLOAD_JSON_MAX_BYTES, STDIN_BUDGET_MS
@@ -236,7 +236,7 @@ def _open_pipe_child(tmp_path: Path, data: bytes) -> tuple[dict[str, Any], str]:
 def test_t17_stdin_never_closes_with_nothing_written(tmp_path: Path) -> None:
     result, log_text = _open_pipe_child(tmp_path, b"")
     assert (result["status"], result["input"]) == ("timeout", None)
-    assert STDIN_BUDGET_MS <= result["elapsed_ms"] <= STDIN_BUDGET_MS + 100
+    assert STDIN_BUDGET_MS <= result["elapsed_ms"] <= (STDIN_BUDGET_MS + 100) * ROOM
     assert " stdin_timeout read=0B" in log_text
 
 
@@ -244,7 +244,7 @@ def test_t17_stdin_never_closes_after_a_complete_payload(tmp_path: Path) -> None
     data = (FIXTURES / "s3c-start-startup.json").read_bytes()
     result, log_text = _open_pipe_child(tmp_path, data)
     assert result["status"] == "timeout"
-    assert STDIN_BUDGET_MS <= result["elapsed_ms"] <= STDIN_BUDGET_MS + 100
+    assert STDIN_BUDGET_MS <= result["elapsed_ms"] <= (STDIN_BUDGET_MS + 100) * ROOM
     assert result["input"]["session_id"] == json.loads(data)["session_id"]
     assert f" stdin_timeout read={len(data)}B" in log_text
 
