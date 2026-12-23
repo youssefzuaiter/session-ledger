@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from agekeys import keys, opens
+from agekeys import both_kinds, keys, opens  # noqa: F401
 from backups import (
     ARCHIVE, BESIDE, EARLIER, LEDGER, LIST, MARK, add_events, archived, backup_once, by_path, check_complete, counts,
     encrypted, give_key, ledger_rows, name_of, opened, readable_outside, small_world, the_list,

@@ -93,6 +93,9 @@ class Asks(Protocol):
     def say(self, text: str) -> None: ...
 
 
+_CTRL_D, _CTRL_U, _BACKSPACE = 0x04, 0x15, b"\x7f\b"  # what a terminal does with them itself, if it reads whole lines
+
+
 class Terminal:
     """The terminal the command was started in. What is typed stays hidden until the command ends, and whatever
     is left then is thrown away: a second paste would otherwise be shown, and be a command for the shell."""
@@ -104,10 +107,12 @@ class Terminal:
             raise BackupError("no_terminal", "the secret key has to be typed in, so run this yourself in the Terminal app; "
                                              "nothing was written") from None
         self._before = termios.tcgetattr(self._fd)
+        self._typed = b""  # what came after the last line
 
     def __enter__(self) -> Terminal:
         hidden = termios.tcgetattr(self._fd)
-        hidden[3] &= ~termios.ECHO
+        hidden[3] &= ~(termios.ECHO | termios.ICANON)
+        hidden[6][termios.VMIN], hidden[6][termios.VTIME] = 1, 0
         termios.tcsetattr(self._fd, termios.TCSAFLUSH, hidden)
         return self
 
@@ -117,6 +122,7 @@ class Terminal:
 
     def ask(self) -> str:
         termios.tcflush(self._fd, termios.TCIFLUSH)  # the rest of an earlier paste
+        self._typed = b""
         os.write(self._fd, PROMPT.encode())
         while (line := self._line()).lstrip().startswith(b"#"):
             pass  # the first two lines that `age-keygen` prints
@@ -124,10 +130,25 @@ class Terminal:
         return line.decode("utf-8", "replace")
 
     def _line(self) -> bytes:
-        line = os.read(self._fd, 4096)
-        if not line:
-            raise EOFError
-        return line
+        """What was typed up to Enter. Read in pieces: a terminal that waits for whole lines holds 1,024 characters,
+        and the line with a public key of the new kind, which `age-keygen` prints too, has more."""
+        line = bytearray()
+        while True:
+            for at, byte in enumerate(self._typed):
+                if byte in b"\r\n" or (byte == _CTRL_D and line):
+                    self._typed = self._typed[at + 1:]
+                    return bytes(line)
+                if byte == _CTRL_D:
+                    raise EOFError
+                if byte in _BACKSPACE:
+                    del line[-1:]
+                elif byte == _CTRL_U:
+                    line.clear()
+                else:
+                    line.append(byte)
+            self._typed = os.read(self._fd, 4096)
+            if not self._typed:
+                raise EOFError
 
     def say(self, text: str) -> None:
         os.write(self._fd, f"{text}\n".encode("utf-8", "replace"))

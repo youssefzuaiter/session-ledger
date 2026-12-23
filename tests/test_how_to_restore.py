@@ -14,7 +14,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
-from agekeys import age, keys, opens, other_keys
+from agekeys import STARTS, age, both_kinds, keys, opens, other_keys  # noqa: F401
 from backups import LIST, backup_once, by_path, name_of, opened, small_world, the_list
 from conversations import MARKER, SID, SID2, fingerprint
 from restores import change_list, restore_cli, restored, spoil
@@ -110,6 +110,7 @@ def test_one_file_by_hand(isolated, copy, shell: str) -> None:
     ])
     (made,) = [p for p in isolated.home.rglob("*.zip")]
     assert made.read_bytes() == opened(isolated)[name]
+    assert f"{name}\tClaude archive/" in screen and keys().public[:30] not in screen  # the list shows only names
     key_is_nowhere(isolated, screen)
 
 
@@ -126,14 +127,14 @@ def test_the_key_is_tidied(isolated, copy, shell: str, change) -> None:
     """Trial B5: as typed from paper. It says how long the key is then, without showing it."""
     names = block("printf").split("\n")[0]
     screen = in_shell(shell, copy, [*asked(change(keys().secret), "")[:2], (names + "\n", "Claude archive/Index.md")])
-    assert "74 characters" in screen.replace("${#KEY} characters", "")
+    assert f"{len(keys().secret)} characters" in screen.replace("${#KEY} characters", "")
     key_is_nowhere(isolated, screen)
 
 
 MISTAKES = {
     "another window": (None, "no identities found"),
     "nothing typed": (lambda s: "", "unknown identity type"),
-    "the first 1 typed as I": (lambda s: s.replace("KEY-1", "KEY-I"), "unknown identity type"),
+    "the first 1 typed as I": (lambda s: s[:-59] + "I" + s[-58:], "unknown identity type"),
     "a wrong character": (lambda s: _swap(s, 40), "invalid checksum"),
     "a missing character": (lambda s: s[:40] + s[41:], "invalid checksum"),
     "an O for a zero": (lambda s: s[:40] + "O" + s[41:], "invalid character"),
@@ -151,6 +152,16 @@ def test_what_age_says_is_explained(isolated, copy, shell: str, change, message:
     assert "Claude archive/Index.md" not in screen
     assert message in " ".join(TEXT.read_text().split())
     key_is_nowhere(isolated, screen)
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_only_the_last_59_characters(isolated, copy, both_kinds: str, shell: str) -> None:
+    """The commands add the old kind's beginning. For the new kind the text says to type PQ- first."""
+    names = block("printf").split("\n")[0]
+    steps = [*asked(keys().secret[-59:], "")[:2], (names + "\n", "Claude archive/Index.md" if both_kinds == "old" else "invalid checksum")]
+    if both_kinds == "new":
+        steps += [*asked("PQ-" + keys().secret[-59:], "")[:2], (names + "\n", "Claude archive/Index.md")]
+    key_is_nowhere(isolated, in_shell(shell, copy, steps))
 
 
 def test_the_commands_for_windows(isolated, copy) -> None:
@@ -181,7 +192,8 @@ def test_what_it_says() -> None:
     text = " ".join(TEXT.read_text().split())
     for wanted in ("brew install age", "winget install FiloSottile.age", "more than one ZIP file", "AGE-SECRET-KEY-",
                    "Don't save the secret key or the opened files in this folder", "index.age",
-                   "in one terminal window", "It should then say: 74 characters"):
+                   "in one terminal window", "It should then say: 74 characters, or 77 for a key with PQ- in it",
+                   *STARTS.values(), "age 1.3 or newer", "future quantum computer"):
         assert wanted in text, wanted
 
 

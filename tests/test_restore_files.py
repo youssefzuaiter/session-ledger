@@ -10,7 +10,7 @@ import stat
 from pathlib import Path
 
 import pytest
-from agekeys import keys, other_keys
+from agekeys import both_kinds, keys, other_keys  # noqa: F401
 from backups import (
     EARLIER, LEDGER, add_events, archived, backup_once, by_path, give_key, name_of, small_world, the_list,
 )

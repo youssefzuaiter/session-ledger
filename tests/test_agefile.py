@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 import pytest
-from agekeys import HEADER, age, fake_age, keys, opens, other_keys
+from agekeys import HEADER, age, both_kinds, fake_age, keys, opens, other_keys  # noqa: F401
 
 from session_ledger import agefile
 
@@ -32,15 +32,15 @@ def locked(isolated, data: bytes, program: Path | None = None, size: int | None 
 def test_there_and_back_with_the_expected_size(isolated, size: int) -> None:
     data = os.urandom(size)
     target = locked(isolated, data)
-    assert target.stat().st_size == agefile.encrypted_size(size)
+    assert target.stat().st_size == agefile.encrypted_size(size, keys().public)
     assert target.read_bytes().startswith(HEADER)
     assert opens(target) == data
 
 
-@pytest.mark.parametrize(("size", "expected"), [(0, 200), (1, 201), (BLOCK, BLOCK + 200), (BLOCK + 1, BLOCK + 217)])
-def test_the_size_rule(size: int, expected: int) -> None:
-    """docs/M5.md §3.3: 184 more, and 16 for each started 64 KiB, at least once."""
-    assert agefile.encrypted_size(size) == expected
+@pytest.mark.parametrize(("size", "more"), [(0, 16), (1, 16), (BLOCK, 16), (BLOCK + 1, 32)])
+def test_the_size_rule(both_kinds: str, size: int, more: int) -> None:
+    """docs/M5.md §3.3: 184 more, or 1,643 with the new kind of key, and 16 for each started 64 KiB, at least once."""
+    assert agefile.encrypted_size(size, keys().public) == size + {"old": 184, "new": 1643}[both_kinds] + more
 
 
 def test_a_private_file_stays_private(isolated) -> None:
@@ -183,7 +183,7 @@ def _spoil(path: Path, how: str) -> None:
     elif how == "cut off":
         data = data[:-1000]
     elif how == "cut at a block":
-        data = data[: 184 + 2 * (BLOCK + 16)]
+        data = data[: agefile.encrypted_size(2 * BLOCK, keys().public)]
     elif how == "longer":
         data += b"x"
     path.write_bytes(data if how != "not age" else b"hello")
@@ -271,7 +271,7 @@ def _secret_text(name: str) -> str:
         "alone": secret + "\n",
         "what-age-keygen-writes": f"# created: today\n# public key: {keys().public}\n{secret}\n",
         "small-letters": secret.lower(),
-        "without-its-beginning": secret.removeprefix("AGE-SECRET-KEY-"),
+        "without-its-beginning": secret[-59:],
         "beside-the-public-key": f"{keys().public} {secret}",
         "cut-off": secret[:40],
     }[name]
@@ -286,13 +286,14 @@ def test_a_secret_key_is_refused_without_repeating_it(isolated, name: str) -> No
     assert info.value.code == "secret_key"
     message = str(info.value)
     assert "Delete" in message and "age-keygen -y >" in message
-    body = keys().secret.removeprefix("AGE-SECRET-KEY-1")
+    body = keys().body
     assert not any(body[i:i + 6].lower() in message.lower() for i in range(len(body) - 5))
 
 
 @pytest.mark.parametrize(
     "text",
     ["", "\n", "hello", "age1", "age1short", "AGE1" + "q" * 58, "age1" + "b" * 58, "age1" + "q" * 59, "age1pq1" + "q" * 60,
+     "age1pq1" + "q" * 1951, "age1pq1" + "q" * 1953, "age1pq1" + "b" * 1952, "age1" + "q" * 1955, "AGE1PQ1" + "q" * 1952,
      "ssh-ed25519 AAAA", b"\xff\xfe\x00", "x" * 100_000],
 )
 def test_anything_else_isn_t_a_public_key(isolated, text: str | bytes) -> None:

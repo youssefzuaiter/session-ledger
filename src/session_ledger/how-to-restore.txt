@@ -3,9 +3,11 @@ HOW TO RESTORE
 This folder is an encrypted backup of Claude Code conversations. Everything in it except
 this text is locked, also the names. To open it you need two things:
 
-  - The secret key. It is one line and begins with AGE-SECRET-KEY-. Its owner keeps it in a
-    password manager or on paper. If only the 59 characters after that were saved, the
-    commands for a Mac or Linux add it. On Windows, put AGE-SECRET-KEY- in front of them.
+  - The secret key. It is one line and begins with AGE-SECRET-KEY-1 or, if it is of the newer
+    kind, with AGE-SECRET-KEY-PQ-1. Its owner keeps it in a password manager or on paper. If
+    only the 59 characters from the 1 on were saved, the commands for a Mac or Linux add
+    AGE-SECRET-KEY-. If age then says "invalid checksum", start again and type PQ- in front of
+    them. On Windows, put AGE-SECRET-KEY- or AGE-SECRET-KEY-PQ- in front of them yourself.
   - The free program "age", from https://age-encryption.org. Any computer can run it.
 
 Don't save the secret key or the opened files in this folder: it is copied to a cloud.
@@ -25,6 +27,8 @@ index.age must be in it, beside this text.
   Windows:  winget install FiloSottile.age
   Linux:    sudo apt install age                     (or with your own package manager)
 
+A key with PQ- in it needs age 1.3 or newer. To see which one you have: age --version
+
 
 3. GO TO THIS FOLDER IN A TERMINAL
 
@@ -43,10 +47,11 @@ With session-ledger, if it is installed (on a Mac):
 Without it, on a Mac or Linux: do all of it in one terminal window, because another window
 doesn't know the key. Copy these three lines first, on their own, and press Enter. Then type
 or paste the secret key and press Enter again. The key stays hidden. Small letters, spaces and
-a missing AGE-SECRET-KEY- don't matter. It should then say: 74 characters
+a missing AGE-SECRET-KEY- don't matter. It should then say: 74 characters, or 77 for a key
+with PQ- in it
 
-    read -rs KEY &&
-    KEY=$(echo "$KEY" | tr a-z A-Z | tr -dc A-Z0-9) && KEY=AGE-SECRET-KEY-${KEY#AGESECRETKEY} &&
+    read -rs KEY && KEY=$(echo "$KEY" | tr a-z A-Z | tr -dc A-Z0-9) && KEY=${KEY#AGESECRETKEY} &&
+    case "$KEY" in PQ*) KEY=PQ-${KEY#PQ};; esac && KEY=AGE-SECRET-KEY-$KEY &&
     echo "${#KEY} characters"
 
 Now copy all of these lines together and press Enter:
@@ -69,14 +74,18 @@ What it means if age says:
   no identities found     The key is empty. On a Mac or Linux, this window doesn't know it:
                           start again from "read -rs KEY", in this window.
   unknown identity type   Nothing was typed, or the beginning is wrong. After AGE-SECRET-KEY-
-                          comes the digit 1, not the letter I or L.
+                          or AGE-SECRET-KEY-PQ- comes the digit 1, not the letter I or L. Or
+                          it is a key with PQ- in it, and age is older than 1.3.
   invalid checksum        A character is wrong, missing or there twice. Compare the key with
-                          the paper, one character at a time.
+                          the paper, one character at a time. Or PQ- is missing (see above).
   invalid character       A letter that can't be in a key: O is a zero and B is an 8. I can't
                           be in it either.
   no identity matched     It is another key, or index.age is damaged.
 
 Nothing was created then, and you can try again from "read -rs KEY".
+
+age 1.4 and newer also print a warning about a future quantum computer if the key has no PQ- in
+it. The files open all the same.
 
 
 5. OR OPEN ONLY ONE FILE
@@ -86,12 +95,12 @@ window. The first line below shows the list. Each line of the list has the name 
 first and the real name last. For the second line, put the name you want in place of NAME.age.
 At the end, type: unset KEY
 
-    printf '%s\n' "$KEY" | age -d -i - index.age
+    printf '%s\n' "$KEY" | age -d -i - index.age | cut -f1,6
     printf '%s\n' "$KEY" | age -d -i - NAME.age > "$HOME/opened.zip"
 
 On Windows, save the secret key in a file named key.txt in your user folder, not in this one.
-The first line below writes the list to names.txt, the second line opens one file. Delete
-key.txt afterwards.
+The first line below writes the list to names.txt, the second line opens one file. In the
+list, the parts between the two names don't matter. Delete key.txt afterwards.
 
     age -d -i "$HOME\key.txt" -o "$HOME\names.txt" index.age
     age -d -i "$HOME\key.txt" -o "$HOME\opened.zip" NAME.age

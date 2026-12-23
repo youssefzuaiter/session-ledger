@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from agekeys import keys, other_keys
+from agekeys import both_kinds, keys, other_keys  # noqa: F401
 from backups import LIST, backup_once, encrypted, give_key, name_of, small_world
 from conversations import MARKER, SID, SID2, fingerprint
 from restores import restore_once

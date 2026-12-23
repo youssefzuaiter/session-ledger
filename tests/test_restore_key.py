@@ -8,7 +8,7 @@ from __future__ import annotations
 import subprocess
 
 import pytest
-from agekeys import age, fake_age, keys, other_keys
+from agekeys import age, both_kinds, fake_age, keys, other_keys  # noqa: F401
 from backups import backup_once, small_world
 from conversations import fingerprint
 from helpers import child_env, python_argv
@@ -19,11 +19,11 @@ from terminal import PROMPT, Shown
 from session_ledger import agefile, doctor
 from session_ledger.deadline import now_ms
 
-PREFIX = "AGE-SECRET-KEY-"
+PREFIX = "AGE-SECRET-KEY-"  # the new kind has PQ- after it
 
 
 def no_part_of_the_key(text: str, secret: str | None = None) -> None:
-    body = (secret or keys().secret).removeprefix(PREFIX)[1:]
+    body = (secret or keys().secret)[-58:]
     assert not any(body[i:i + 6].lower() in text.lower() for i in range(len(body) - 5)), "a part of the key is shown"
 
 
@@ -37,6 +37,8 @@ def no_part_of_the_key(text: str, secret: str | None = None) -> None:
         lambda s: s.lower(),
         lambda s: s.removeprefix(PREFIX),
         lambda s: s.removeprefix(PREFIX).lower(),
+        lambda s: s[-59:],  # what a double-click selects. The key's checksum shows of which kind it is
+        lambda s: s[-59:].lower(),
         lambda s: f"  {s}\t\r",
         lambda s: " ".join(s[i:i + 4] for i in range(0, len(s), 4)),
         lambda s: s.replace("-", "\u2011"),  # some programs turn hyphens into longer ones
@@ -60,10 +62,13 @@ def _swap(text: str, index: int) -> str:
         (lambda s: "", "Nothing was entered."),
         (lambda s: "  -- ", "Nothing was entered."),
         (lambda s: keys().public, "This is the public key. The secret one begins with AGE-SECRET-KEY-."),
-        (lambda s: s[:59], "This isn't a complete key: 15 characters are missing. Select its whole line with a triple-click."),
+        (lambda s: keys().public[:50], "This is the public key. The secret one begins with AGE-SECRET-KEY-."),
+        (lambda s: s[:-15], "This isn't a complete key: 15 characters are missing. Select its whole line with a triple-click."),
         (lambda s: s[:-1], "This isn't a complete key: 1 character is missing. Select its whole line with a triple-click."),
-        (lambda s: s.removeprefix(PREFIX)[:40], "This isn't a complete key: 19 characters are missing. "
-                                                "Select its whole line with a triple-click."),
+        (lambda s: s.removeprefix(PREFIX)[:-19], "This isn't a complete key: 19 characters are missing. "
+                                                 "Select its whole line with a triple-click."),
+        (lambda s: s[-59:-19], "This isn't a complete key: 19 characters are missing. "
+                               "Select its whole line with a triple-click."),
         (lambda s: s + "Q", "This is 1 character longer than a key."),
         (lambda s: s + "QQQ", "This is 3 characters longer than a key."),
         (lambda s: s[:-1] + "O", "This has a character that never occurs in a key. "
@@ -103,7 +108,7 @@ def clean(isolated, shown: Shown, *, secret: str | None = None) -> None:
     """Nothing of the key anywhere, and the terminal is as before."""
     no_part_of_the_key(shown.everything, secret)
     assert shown.echo and not shown.left_over
-    body = (secret or keys().secret).removeprefix(PREFIX)[1:20].encode()
+    body = (secret or keys().secret)[-58:-39].encode()
     for path in isolated.root.rglob("*"):
         if path.is_file():
             assert body.lower() not in path.read_bytes().lower(), path
@@ -111,7 +116,7 @@ def clean(isolated, shown: Shown, *, secret: str | None = None) -> None:
 
 def test_asked_again_until_it_is_right(isolated, backed_up) -> None:
     secret = keys().secret
-    shown = restore_cli(isolated, ["--check"], [f"{secret[:59]}\r", f"{_swap(secret, 40)}\r", f"{secret.lower()}\r"])
+    shown = restore_cli(isolated, ["--check"], [f"{secret[:-15]}\r", f"{_swap(secret, 40)}\r", f"{secret.lower()}\r"])
     assert (shown.returncode, shown.stderr) == (0, "") and "7 files can be restored" in shown.stdout
     assert shown.screen.replace("\r\n", "\n") == (
         f"{PROMPT}\nThis isn't a complete key: 15 characters are missing. Select its whole line with a triple-click.\n"
@@ -152,6 +157,24 @@ def test_the_rest_of_a_paste_isn_t_the_next_answer(isolated, backed_up) -> None:
     secret = keys().secret
     shown = restore_cli(isolated, ["--check"], ["some\rother\rlines\r", f"{secret}\r"])
     assert shown.returncode == 0 and shown.screen.count("characters are missing") == 1
+    clean(isolated, shown)
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [lambda s: f"{s[:20]}QQ\x7f\b{s[20:]}\r", lambda s: f"nonsense\x15{s}\r", lambda s: f"{s}\x04"],
+    ids=["backspace", "Ctrl+U", "Ctrl+D at the end"],
+)
+def test_typing_mistakes_can_be_taken_back(isolated, backed_up, typed) -> None:
+    shown = restore_cli(isolated, ["--check"], [typed(keys().secret)])
+    assert shown.returncode == 0 and shown.screen.count(PROMPT) == 1
+    clean(isolated, shown)
+
+
+def test_the_public_key_by_mistake(isolated, backed_up) -> None:
+    """One of the new kind is longer than the 1,024 characters a terminal holds in one line."""
+    shown = restore_cli(isolated, ["--check"], [f"{keys().public}\r", f"{keys().secret}\r"])
+    assert shown.returncode == 0 and shown.screen.count("This is the public key.") == 1 and shown.screen.count(PROMPT) == 2
     clean(isolated, shown)
 
 

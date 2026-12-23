@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from agekeys import other_keys
+from agekeys import both_kinds, other_keys  # noqa: F401
 from backups import (
     all_files, backup_cli, backup_once, check_complete, counts, encrypted, give_key, small_world, untouched,
 )

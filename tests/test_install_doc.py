@@ -15,7 +15,7 @@ from pathlib import Path
 
 import guard
 import pytest
-from agekeys import keys
+from agekeys import age, keys, new_keys
 from backups import BESIDE, MARK, add_events, archived, backup_once, by_path, small_world
 from conversations import MARKER, SID, SID2, archive_once, conversation, fingerprint
 from finds import DAY, MIN, T0, claude, find_cli, user
@@ -222,10 +222,11 @@ def test_the_key_command_is_the_one_backup_and_the_spec_name() -> None:
 
 
 @pytest.mark.parametrize("phrase", [
-    "First quit any program that remembers what you copy", "**Not `Claude archive`,** which is next to it and isn't encrypted", "Select the whole line with a triple-click", "Save it in your password manager, and write it on paper", "Press Cmd+K",
+    "First quit any program that remembers what you copy", "**Not `Claude archive`,** which is next to it and isn't encrypted", "Select the whole last line with a triple-click", "Save it in your password manager, and write it on paper", "Press Cmd+K",
     "Never paste the key into a Claude conversation", "nobody can open it any more", "**choose** the folder `Claude backup`",
     "is uploaded too, and not encrypted", "under Computers", "HOW TO RESTORE.txt", "Run `doctor` about once a week",
-    "Google may make more than one ZIP file", "Keep the old key too", "current version of the [Google Drive app]",
+    "Google may make more than one ZIP file", "Keep the old key too", "With `age` 1.4 or newer, a long block",
+    "if it has no `PQ-` in it", "It is the **last** line and begins with `AGE-SECRET-KEY-`", "current version of the [Google Drive app]",
 ])
 def test_what_the_user_must_know_about_the_backup(phrase: str) -> None:
     assert phrase in section(14)
@@ -252,10 +253,23 @@ def shell_env(isolated) -> dict[str, str]:
 
 def secret_on(screen: str) -> str:
     """The last key that was shown."""
-    return re.findall(r"^AGE-SECRET-KEY-1[0-9A-Z]{58}(?=\r?$)", screen, re.MULTILINE)[-1]
+    return re.findall(r"^AGE-SECRET-KEY-(?:PQ-)?1[0-9A-Z]{58}(?=\r?$)", screen, re.MULTILINE)[-1]
 
 
-def test_the_backup_step_by_step(isolated, monkeypatch) -> None:
+def old_then_new(folder: Path, bin_dir: Path) -> None:
+    """An `age-keygen` that makes a key of the old kind first and then one of the new kind, as before and after
+    an update of `age`. It prints what the real one prints. The keys are made here, outside of the home folder."""
+    for number, kind in enumerate(("old", "new"), 1):
+        pair = new_keys(kind)
+        (folder / f"{number}.txt").write_text(f"# created: today\n# public key: {pair.public}\n{pair.secret}\n")
+    shim = bin_dir / "age-keygen"
+    shim.write_text(f'#!/bin/sh\n[ $# -gt 0 ] && exec {age().with_name("age-keygen")} "$@"\n'
+                    f"cd {folder} && for n in 1 2; do [ -e $n.txt ] && cat $n.txt && rm $n.txt && exit; done\n")
+    shim.chmod(0o700)
+
+
+@pytest.mark.parametrize("kinds", ["as installed", "old, then new"])
+def test_the_backup_step_by_step(isolated, monkeypatch, tmp_path_factory, kinds: str) -> None:
     """The commands of §14 as they stand, typed in order. Only Homebrew, launchctl and Google are left out."""
     at_home = usual_places(isolated, monkeypatch)
     paths = at_home.paths
@@ -273,14 +287,16 @@ def test_the_backup_step_by_step(isolated, monkeypatch) -> None:
         secrets.append(secret_on(screen))
         return secrets[-1] + "\n"
 
-    file = paths.backup_job_file
+    file, env = paths.backup_job_file, shell_env(at_home)
+    if kinds != "as installed":
+        old_then_new(tmp_path_factory.mktemp("keys"), at_home.root / "bin")
     screen = in_shell("zsh", at_home.home, [
         (key + "\n", "ready> "), (dry_run + "\n", "ready> "), (first + "\n", "ready> "),
         (check + "\n", PROMPT), (paste, "ready> "), (folder + "\n", "ready> "), (job + "\n", "ready> "), (look + "\n", "ready> "),
         # later: a new key
         (key + "\n", "ready> "), (first + "\n", "ready> "), (again + "\n", "ready> "), (check + "\n", PROMPT), (paste, "ready> "),
         (look + "\n", "ready> "), (find + "\n", "ready> "), (f"cp {file} ~/job.plist && {remove}\n", "ready> "),
-    ], env=shell_env(at_home))
+    ], env=env)
 
     assert "backup (dry run, nothing written): 7 files: 7 new, 0 changed, 0 unchanged, 0 failed" in screen
     assert "backup: 7 files: 7 new, 0 changed, 0 unchanged, 0 failed" in screen

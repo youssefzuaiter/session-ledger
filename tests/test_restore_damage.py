@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-from agekeys import keys, other_keys
+from agekeys import both_kinds_and_a_change, keys, other_keys  # noqa: F401
 from backups import LIST, Line, archived, backup_once, by_path, give_key, name_of, opened, small_world, the_list
 from conversations import SID, SID2, archive_once, grow
 from restores import Typed, change_list, kinds, lock, restore_cli, restore_once, restored, spoil

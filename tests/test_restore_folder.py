@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 import pytest
-from agekeys import keys
+from agekeys import both_kinds, keys  # noqa: F401
 from backups import backup_cli, backup_once, small_world
 from conversations import fingerprint
 from hookrun import run_cli
@@ -17,7 +17,7 @@ from session_ledger.config import resolve_paths
 
 
 @pytest.fixture(autouse=True)
-def backed_up(isolated) -> None:
+def backed_up(isolated, both_kinds) -> None:
     small_world(isolated)
     backup_once(isolated)
 

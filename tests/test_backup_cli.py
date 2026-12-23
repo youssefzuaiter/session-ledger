@@ -9,7 +9,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-from agekeys import fake_age, keys, other_keys
+from agekeys import both_kinds, fake_age, keys, other_keys  # noqa: F401
 from backups import (
     ARCHIVE, LIST, all_files, backup_cli, backup_once, check_complete, counts, encrypted, give_key, name_of, small_world,
     the_list,

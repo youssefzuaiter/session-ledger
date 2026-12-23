@@ -676,7 +676,7 @@ class _Run:
         listed = hashlib.sha256(self.key.encode() + b"\n" + text).hexdigest()
         there = self.placed.get(LIST_NAME)
         if (not self.everything and listed == self.state.listed and there is not None
-                and there.size == agefile.encrypted_size(len(text))):
+                and there.size == agefile.encrypted_size(len(text), self.key)):
             return
         try:
             with self._encrypted(io.BytesIO(text), len(text)) as (tmp, _made, _sha256_of_text):

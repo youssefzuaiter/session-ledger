@@ -384,9 +384,9 @@ Then, in the Terminal app, **not** in the Terminal panel of the Claude app, whic
 age-keygen 2>/dev/null | tee /dev/tty | age-keygen -y > ~/Library/Application\ Support/session-ledger/backup.pub
 ```
 
-It shows your secret key once, one line that begins with `AGE-SECRET-KEY-`. Only the public key, which can lock but not open, is stored on this Mac. Now:
+It shows your secret key once. It is the **last** line and begins with `AGE-SECRET-KEY-`. With `age` 1.4 or newer, a long block that begins with `# public key:` stands above it. You don't need that: the public key, which can lock but not open, is stored on this Mac. Now:
 
-- Select the whole line with a triple-click. A double-click leaves out its beginning.
+- Select the whole last line with a triple-click. A double-click leaves out its beginning.
 - Save it in your password manager, and write it on paper. You need the paper if you lose the Mac and can't get into the password manager.
 - Press Cmd+K to clear the window, and copy something else, so that the key isn't in the clipboard any more. Only then open the program from above again.
 - **Never paste the key into a Claude conversation.** It would be stored there.
@@ -458,7 +458,7 @@ session-ledger doctor
 
    `ledger.db` is the ledger. If the new Mac has none yet, it belongs in `~/Library/Application Support/session-ledger/`.
 
-**Change the key,** for example if someone may have seen it. Make a new one as in step 2. Then lock everything again with it, and test it as in step 5:
+**Change the key** if someone may have seen it, or if it has no `PQ-` in it. Keys without `PQ-` are of an older kind, and the makers of `age` [advise replacing them](https://age-encryption.org/pq-warning). First run `brew upgrade age`, then make a new key as in step 2. Then lock everything again with it, and test it as in step 5:
 
 ```bash
 session-ledger backup --all

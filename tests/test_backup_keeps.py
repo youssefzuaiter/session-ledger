@@ -9,7 +9,7 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from agekeys import keys, opens, other_keys
+from agekeys import both_kinds_and_a_change, keys, opens, other_keys  # noqa: F401
 from backups import (
     EARLIER, LEDGER, LIST, MARK, add_events, backup_once, by_path, check_complete, counts, encrypted, give_key,
     ledger_rows, name_of, opened, small_world, the_list, untouched, zip_holds,
