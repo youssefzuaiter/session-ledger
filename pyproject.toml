@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "session-ledger"
+version = "0.8.0"
+description = "Remembers your Claude Code sessions on this Mac: what changed in Git, what was left open, and everything that was said."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.urls]
+Homepage = "https://github.com/youssefzuaiter/session-ledger"
+
+[project.scripts]
+session-ledger = "session_ledger.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+session_ledger = ["skill/SKILL.md", "how-to-restore.txt"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = ["bench: latency benchmark (T41)"]

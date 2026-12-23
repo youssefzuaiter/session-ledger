@@ -1,0 +1,112 @@
+HOW TO RESTORE
+
+This folder is an encrypted backup of Claude Code conversations. Everything in it except
+this text is locked, also the names. To open it you need two things:
+
+  - The secret key. It is one line and begins with AGE-SECRET-KEY-. Its owner keeps it in a
+    password manager or on paper. If only the 59 characters after that were saved, the
+    commands for a Mac or Linux add it. On Windows, put AGE-SECRET-KEY- in front of them.
+  - The free program "age", from https://age-encryption.org. Any computer can run it.
+
+Don't save the secret key or the opened files in this folder: it is copied to a cloud.
+
+
+1. GET THE WHOLE FOLDER
+
+If you are reading this in the folder on your own computer, go on with step 2. Otherwise
+download the whole folder from drive.google.com, where it is under "Computers". Google may
+make more than one ZIP file of it. Unpack all of them into the same folder. The file
+index.age must be in it, beside this text.
+
+
+2. INSTALL AGE
+
+  Mac:      brew install age                         (this needs Homebrew, from https://brew.sh)
+  Windows:  winget install FiloSottile.age
+  Linux:    sudo apt install age                     (or with your own package manager)
+
+
+3. GO TO THIS FOLDER IN A TERMINAL
+
+  Mac:      Open the app Terminal, type "cd" and a space, drag this folder into the window
+            and press Enter.
+  Linux:    Right-click in this folder and choose to open it in a terminal.
+  Windows:  Right-click in this folder and choose "Open in Terminal".
+
+
+4. OPEN EVERYTHING
+
+With session-ledger, if it is installed (on a Mac):
+
+    session-ledger restore --to "$HOME/Restored" --from .
+
+Without it, on a Mac or Linux: do all of it in one terminal window, because another window
+doesn't know the key. Copy these three lines first, on their own, and press Enter. Then type
+or paste the secret key and press Enter again. The key stays hidden. Small letters, spaces and
+a missing AGE-SECRET-KEY- don't matter. It should then say: 74 characters
+
+    read -rs KEY &&
+    KEY=$(echo "$KEY" | tr a-z A-Z | tr -dc A-Z0-9) && KEY=AGE-SECRET-KEY-${KEY#AGESECRETKEY} &&
+    echo "${#KEY} characters"
+
+Now copy all of these lines together and press Enter:
+
+    (
+    umask 077
+    NAMES=$(printf '%s\n' "$KEY" | age -d -i - index.age) || exit
+    mkdir "$HOME/Restored" || exit
+    printf '%s\n' "$NAMES" | while IFS=$'\t' read -r name sha size date key file; do
+      case "/$file/" in */../*) echo "Skipped: $file"; continue;; esac
+      mkdir -p "$HOME/Restored/$(dirname "$file")"
+      printf '%s\n' "$KEY" | age -d -i - "$name" > "$HOME/Restored/$file" || echo "Not whole: $file"
+    done
+    echo "Finished. The files are in $HOME/Restored"
+    )
+    unset KEY
+
+What it means if age says:
+
+  no identities found     The key is empty. On a Mac or Linux, this window doesn't know it:
+                          start again from "read -rs KEY", in this window.
+  unknown identity type   Nothing was typed, or the beginning is wrong. After AGE-SECRET-KEY-
+                          comes the digit 1, not the letter I or L.
+  invalid checksum        A character is wrong, missing or there twice. Compare the key with
+                          the paper, one character at a time.
+  invalid character       A letter that can't be in a key: O is a zero and B is an 8. I can't
+                          be in it either.
+  no identity matched     It is another key, or index.age is damaged.
+
+Nothing was created then, and you can try again from "read -rs KEY".
+
+
+5. OR OPEN ONLY ONE FILE
+
+On a Mac or Linux, start with the three lines from "read -rs KEY" as above, in the same
+window. The first line below shows the list. Each line of the list has the name in this folder
+first and the real name last. For the second line, put the name you want in place of NAME.age.
+At the end, type: unset KEY
+
+    printf '%s\n' "$KEY" | age -d -i - index.age
+    printf '%s\n' "$KEY" | age -d -i - NAME.age > "$HOME/opened.zip"
+
+On Windows, save the secret key in a file named key.txt in your user folder, not in this one.
+The first line below writes the list to names.txt, the second line opens one file. Delete
+key.txt afterwards.
+
+    age -d -i "$HOME\key.txt" -o "$HOME\names.txt" index.age
+    age -d -i "$HOME\key.txt" -o "$HOME\opened.zip" NAME.age
+
+
+6. WHAT THE FILES ARE
+
+  Claude archive/.../*.zip    One conversation, exactly as Claude Code saved it.
+  Claude archive/.../*.md     The same conversation as a text to read. Open it in any editor.
+  Claude archive/Index.md     The list of all conversations. Start here.
+  Earlier versions/           Older versions, kept because the newer one has less in it.
+  ledger.db                   The database of session-ledger.
+
+If index.age is missing or damaged, the other files can still be opened one by one, but their
+real names are lost. ledger.age is the database and archive-index.age is Index.md. Any other
+file is a .zip or, if it doesn't open as one, an .md text.
+
+The opened files aren't locked any more. Keep them where no app uploads them.

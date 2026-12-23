@@ -1,0 +1,7 @@
+{"type":"meta","sessionId":"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"}
+{"type":"user","sessionId":"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee","timestamp":"2026-12-04T08:41:40.292Z","cwd":"/Users/USER/ledger-scratch","gitBranch":"main","message":{"content":"x"}}
+{"type":"assistant","sessionId":"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee","timestamp":"2026-12-04T08:41:40.292Z","message":{"content":"x"}}
+{"type":"user","sessionId":"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee","timestamp":"2026-12-04T08:49:24.100Z","message":{"content":"x"}}
+{"type":"assistant","sessionId":"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee","timestamp":"2026-12-04T08:49:31.948Z","message":{"content":"x"}}
+{"type":"assistant","sessionId":"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee","timestamp":"2026-12-04T08:49:30.000Z","message":{"content":"x"}}
+{"type":"system","sessionId":"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"}
